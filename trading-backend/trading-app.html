@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Trading Journal</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #07090f;
+    --bg2: #0c0f18;
+    --card: #0f1320;
+    --border: #1a2035;
+    --border2: #242d45;
+    --win: #00e5a0;
+    --loss: #ff3d6b;
+    --be: #f5a623;
+    --miss: #5a6480;
+    --accent: #00e5a0;
+    --blue: #4d9fff;
+    --gold: #fbbf24;
+    --purple: #a78bfa;
+    --text: #dde4f0;
+    --muted: #3d4d6a;
+    --muted2: #6b7fa8;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* ── GRID BG ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(7,9,15,0.92);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    animation: pulse 2s ease infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.6;transform:scale(.85)} }
+
+  .header-meta {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* ── NAV TABS ── */
+  nav {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex; gap: 0;
+    position: relative; z-index: 1;
+  }
+  .tab-btn {
+    background: transparent;
+    color: var(--muted2);
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 13px 20px;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    position: relative; z-index: 1;
+    padding: 28px 32px 60px;
+    max-width: 1280px; margin: 0 auto;
+  }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ── FILTERS ── */
+  .filters {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .filter-label {
+    font-family: var(--mono);
+    font-size: 9px; letter-spacing: 2px;
+    color: var(--muted); text-transform: uppercase;
+    margin-right: 4px;
+  }
+  .filter-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--muted2);
+    border-radius: 6px;
+    padding: 5px 13px;
+    font-family: var(--mono);
+    font-size: 10px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s;
+    letter-spacing: 0.5px;
+  }
+  .filter-btn:hover { border-color: var(--border2); color: var(--text); }
+  .filter-btn.active-f {
+    background: rgba(0,229,160,0.08);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .filter-btn.xau.active-f { background: rgba(251,191,36,.08); border-color: var(--gold); color: var(--gold); }
+  .filter-btn.eur.active-f { background: rgba(77,159,255,.08); border-color: var(--blue); color: var(--blue); }
+  .divider-v { width: 1px; height: 20px; background: var(--border2); margin: 0 4px; }
+
+  /* ── KPI GRID ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px; margin-bottom: 20px;
+  }
+  @media(max-width:1100px){ .kpi-grid{ grid-template-columns:repeat(3,1fr); } }
+  @media(max-width:640px){ .kpi-grid{ grid-template-columns:repeat(2,1fr); } }
+
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    border-left: 3px solid var(--accent);
+    transition: transform 0.15s;
+  }
+  .kpi:hover { transform: translateY(-2px); }
+  .kpi-label {
+    font-family: var(--mono);
+    font-size: 9px; letter-spacing: 2px;
+    color: var(--muted); text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .kpi-value {
+    font-family: var(--mono);
+    font-size: 24px; font-weight: 700;
+    line-height: 1;
+  }
+  .kpi-sub {
+    font-family: var(--mono);
+    font-size: 10px; color: var(--muted2);
+    margin-top: 5px;
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .card-title {
+    font-family: var(--mono);
+    font-size: 9px; letter-spacing: 2px;
+    color: var(--muted); text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  /* ── CHART GRIDS ── */
+  .charts-row { display: grid; grid-template-columns: 3fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .charts-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media(max-width:900px){ .charts-row,.charts-row2{ grid-template-columns:1fr; } }
+
+  canvas { max-height: 200px; }
+
+  /* ── PAIR BARS ── */
+  .pair-row { margin-bottom: 16px; }
+  .pair-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .pair-name { font-family: var(--mono); font-size: 12px; font-weight: 700; }
+  .pair-stats { display: flex; gap: 10px; font-family: var(--mono); font-size: 11px; }
+  .track { background: var(--border); border-radius: 4px; height: 6px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 4px; transition: width .7s cubic-bezier(.4,0,.2,1); }
+
+  /* ── RESULT TAGS ── */
+  .tag {
+    display: inline-block;
+    border-radius: 4px; padding: 2px 9px;
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .tag-win  { background:rgba(0,229,160,.12); color:var(--win); }
+  .tag-loss { background:rgba(255,61,107,.12); color:var(--loss); }
+  .tag-be   { background:rgba(245,166,35,.12); color:var(--be); }
+  .tag-miss { background:rgba(90,100,128,.12); color:var(--miss); }
+
+  /* ── TABLE ── */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    text-align: left; color: var(--muted);
+    font-family: var(--mono); font-size: 9px;
+    letter-spacing: 1.5px; text-transform: uppercase;
+    padding: 8px 10px; border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+  td { padding: 9px 10px; border-bottom: 1px solid rgba(26,32,53,.5); vertical-align: middle; }
+  tr:hover td { background: rgba(15,19,32,.8); }
+  td.mono { font-family: var(--mono); font-size: 11px; }
+  td.muted { color: var(--muted2); }
+
+  /* ── SECTION TITLE ── */
+  .section-title {
+    font-family: var(--mono);
+    font-size: 9px; letter-spacing: 3px;
+    color: var(--muted); text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .section-title::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  /* ── MISTAKE BARS ── */
+  .mistake-row {
+    background: rgba(255,61,107,.04);
+    border: 1px solid rgba(255,61,107,.12);
+    border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;
+  }
+  .mistake-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .mistake-label { font-size: 13px; color: var(--text); }
+  .mistake-count { font-family: var(--mono); font-size: 13px; color: var(--loss); font-weight: 700; }
+  .mistake-note { font-size: 11px; color: var(--muted2); margin-top: 4px; }
+
+  /* ══ ADD TRADE FORM ══ */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px; margin-bottom: 24px;
+  }
+  @media(max-width:720px){ .form-grid{ grid-template-columns:1fr 1fr; } }
+  @media(max-width:480px){ .form-grid{ grid-template-columns:1fr; } }
+
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1/-1; }
+
+  label {
+    font-family: var(--mono);
+    font-size: 9px; letter-spacing: 2px;
+    color: var(--muted); text-transform: uppercase;
+  }
+  input, select, textarea {
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 9px 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    transition: border-color 0.2s;
+    outline: none;
+    width: 100%;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0,229,160,.08);
+  }
+  select option { background: #0c0f18; }
+  textarea { resize: vertical; min-height: 72px; font-family: var(--sans); font-size: 13px; }
+
+  /* Result selector */
+  .result-selector { display: flex; gap: 8px; }
+  .result-opt {
+    flex: 1; padding: 9px 0;
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    border-radius: 7px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    cursor: pointer; text-align: center;
+    transition: all 0.15s; color: var(--muted2);
+  }
+  .result-opt[data-v="Win"].sel   { background:rgba(0,229,160,.1); border-color:var(--win); color:var(--win); }
+  .result-opt[data-v="Loss"].sel  { background:rgba(255,61,107,.1); border-color:var(--loss); color:var(--loss); }
+  .result-opt[data-v="BE"].sel    { background:rgba(245,166,35,.1); border-color:var(--be); color:var(--be); }
+  .result-opt[data-v="Miss"].sel  { background:rgba(90,100,128,.1); border-color:var(--miss); color:var(--miss); }
+
+  .btn-submit {
+    background: var(--accent);
+    color: #000;
+    border: none; border-radius: 8px;
+    padding: 12px 28px;
+    font-family: var(--mono); font-size: 12px; font-weight: 700;
+    letter-spacing: 1px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-submit:hover { opacity: .85; transform: translateY(-1px); }
+  .btn-submit:active { transform: translateY(0); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted2);
+    border: 1px solid var(--border2);
+    border-radius: 8px; padding: 11px 20px;
+    font-family: var(--mono); font-size: 11px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--border2); }
+
+  .form-actions { display: flex; gap: 12px; align-items: center; }
+
+  .toast {
+    position: fixed; bottom: 28px; right: 28px; z-index: 999;
+    background: var(--card); border: 1px solid var(--accent);
+    color: var(--accent); border-radius: 8px;
+    padding: 12px 20px; font-family: var(--mono); font-size: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.5);
+    transform: translateY(20px); opacity: 0;
+    transition: all .3s cubic-bezier(.4,0,.2,1);
+    pointer-events: none;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* delete btn */
+  .btn-del {
+    background: transparent; border: none;
+    color: var(--muted); font-size: 14px; cursor: pointer;
+    padding: 2px 6px; border-radius: 4px; transition: all .15s;
+  }
+  .btn-del:hover { color: var(--loss); background: rgba(255,61,107,.1); }
+
+  /* stat pills in mistakes */
+  .stat-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(255,61,107,.06); border: 1px solid rgba(255,61,107,.15);
+    border-radius: 6px; padding: 8px 14px; margin-bottom: 8px;
+    font-family: var(--mono); font-size: 11px;
+  }
+
+  /* streaks */
+  .streak-box {
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .streak-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+  }
+  .streak-label { font-size: 12px; color: var(--muted2); }
+  .streak-val { font-family: var(--mono); font-size: 16px; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══════════════════════════════════════════════════════════════ -->
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    TRADING JOURNAL
+  </div>
+  <div class="header-meta" id="headerMeta">Loading...</div>
+</header>
+
+<!-- ══ NAV ═════════════════════════════════════════════════════════════════ -->
+<nav>
+  <button class="tab-btn active" onclick="switchTab('overview')">📊 Overview</button>
+  <button class="tab-btn" onclick="switchTab('trades')">📋 Trade Log</button>
+  <button class="tab-btn" onclick="switchTab('mistakes')">⚠️ Mistakes</button>
+  <button class="tab-btn" onclick="switchTab('add')">＋ Thêm Trade</button>
+</nav>
+
+<!-- ══ MAIN ═════════════════════════════════════════════════════════════════ -->
+<main>
+
+  <!-- ── FILTERS (shared) ── -->
+  <div class="filters" id="globalFilters">
+    <span class="filter-label">Pair</span>
+    <button class="filter-btn active-f" onclick="setFilter('pair','All',this)">All</button>
+    <button class="filter-btn eur" onclick="setFilter('pair','EURUSD',this)">EURUSD</button>
+    <button class="filter-btn xau" onclick="setFilter('pair','XAUUSD',this)">XAUUSD</button>
+    <div class="divider-v"></div>
+    <span class="filter-label">Session</span>
+    <button class="filter-btn active-f" onclick="setFilter('session','All',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('session','New York',this)">New York</button>
+    <button class="filter-btn" onclick="setFilter('session','London',this)">London</button>
+    <button class="filter-btn" onclick="setFilter('session','Asia',this)">Asia</button>
+  </div>
+
+  <!-- ══ OVERVIEW TAB ══ -->
+  <div class="tab-content active" id="tab-overview">
+    <!-- KPIs -->
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <!-- Equity + Donut -->
+    <div class="charts-row">
+      <div class="card">
+        <div class="card-title">📈 Equity Curve (R) — Assume 1:2 RR</div>
+        <canvas id="equityChart"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">🎯 Win / Loss Split</div>
+        <canvas id="donutChart"></canvas>
+        <div id="donutLegend" style="margin-top:12px;display:flex;flex-direction:column;gap:7px;"></div>
+      </div>
+    </div>
+
+    <!-- Session + Pair -->
+    <div class="charts-row2">
+      <div class="card">
+        <div class="card-title">🕐 Win Rate by Session</div>
+        <canvas id="sessionChart"></canvas>
+        <div id="sessionDetail" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;font-family:var(--mono);font-size:10px;color:var(--muted2);"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">💱 Performance by Pair</div>
+        <div id="pairBars"></div>
+      </div>
+    </div>
+
+    <!-- Streaks -->
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">⚡ Streaks & Misc</div>
+      <div class="streak-box" id="streakBox"></div>
+    </div>
+  </div>
+
+  <!-- ══ TRADE LOG TAB ══ -->
+  <div class="tab-content" id="tab-trades">
+    <div class="card">
+      <div class="card-title" id="tradeLogTitle">📋 Trade Log</div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Date</th><th>Pair</th><th>Session</th><th>Time</th>
+              <th>Result</th><th>Entry Context</th><th>Feedback</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="tradeTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ MISTAKES TAB ══ -->
+  <div class="tab-content" id="tab-mistakes">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div class="card">
+        <div class="card-title">⚠️ Top Mistakes (theo feedback)</div>
+        <div id="mistakesList"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">🔍 Phân Tích Loss Patterns</div>
+        <div id="lossPatterns"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ ADD TRADE TAB ══ -->
+  <div class="tab-content" id="tab-add">
+    <div class="card" style="max-width:760px;">
+      <div class="card-title">＋ Thêm Trade Mới</div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Trade Date *</label>
+          <input type="date" id="f-date"/>
+        </div>
+        <div class="form-group">
+          <label>Time (giờ vào)</label>
+          <input type="time" id="f-time" placeholder="09:00"/>
+        </div>
+        <div class="form-group">
+          <label>Pair *</label>
+          <select id="f-pair">
+            <option value="">-- Chọn pair --</option>
+            <option>EURUSD</option>
+            <option>XAUUSD</option>
+            <option>GBPUSD</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Session *</label>
+          <select id="f-session">
+            <option value="">-- Chọn session --</option>
+            <option>Asia</option>
+            <option>London</option>
+            <option>New York</option>
+            <option>Overlap LDNY</option>
+            <option>London Close</option>
+          </select>
+        </div>
+
+        <div class="form-group full">
+          <label>Result *</label>
+          <div class="result-selector">
+            <div class="result-opt" data-v="Win"  onclick="selectResult(this)">WIN</div>
+            <div class="result-opt" data-v="Loss" onclick="selectResult(this)">LOSS</div>
+            <div class="result-opt" data-v="BE"   onclick="selectResult(this)">BE</div>
+            <div class="result-opt" data-v="Miss" onclick="selectResult(this)">MISS</div>
+          </div>
+        </div>
+
+        <div class="form-group full">
+          <label>Entry Context (HTF → m5 → m1)</label>
+          <textarea id="f-context" placeholder="VD: H1: BISI · m5: BSL sweep + CISD · m1: Unicorn"></textarea>
+        </div>
+        <div class="form-group full">
+          <label>Feedback / Bài học</label>
+          <textarea id="f-feedback" placeholder="Ghi lại lý do thua, điều cần cải thiện..."></textarea>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn-submit" onclick="submitTrade()">✓ Lưu Trade</button>
+        <button class="btn-ghost" onclick="clearForm()">Xoá form</button>
+        <span id="formMsg" style="font-family:var(--mono);font-size:11px;color:var(--muted2);"></span>
+      </div>
+    </div>
+
+    <!-- Recent added -->
+    <div style="margin-top:20px;" id="recentAddedWrap">
+      <div class="section-title">Trades vừa thêm</div>
+      <div id="recentAdded"></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  CONFIG — paste Render URL khi đã deploy
+// ═══════════════════════════════════════════════════════════
+// Đổi thành URL Render của bạn sau khi deploy, ví dụ:
+// const API_BASE = 'https://trading-journal-abc.onrender.com/api';
+const API_BASE = window.location.hostname === 'localhost' || window.location.protocol === 'file:'
+  ? 'http://localhost:3001/api'
+  : null; // <-- thay null bằng Render URL sau khi deploy
+
+// ─── API helpers ─────────────────────────────────────────
+let apiTrades = null; // null = chưa load, [] = loaded nhưng trống
+
+async function loadFromAPI(refresh = false) {
+  if (!API_BASE) return; // chưa cấu hình backend
+  try {
+    const url = API_BASE + '/trades' + (refresh ? '?refresh=1' : '');
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('API error ' + res.status);
+    const data = await res.json();
+    apiTrades = data.trades || [];
+    console.log('[API] Loaded', apiTrades.length, 'trades from Notion (source:', data.source, ')');
+  } catch(e) {
+    console.warn('[API] Không kết nối được backend, dùng hardcode data.', e.message);
+    apiTrades = null;
+  }
+}
+
+async function postToAPI(trade) {
+  if (!API_BASE) return null;
+  const res = await fetch(API_BASE + '/trades', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(trade),
+  });
+  if (!res.ok) throw new Error('API error ' + res.status);
+  return (await res.json()).trade;
+}
+
+async function deleteFromAPI(id) {
+  if (!API_BASE) return;
+  const res = await fetch(API_BASE + '/trades/' + id, { method: 'DELETE' });
+  if (!res.ok) throw new Error('API error ' + res.status);
+}
+
+// ─── Refresh button (top right) ──────────────────────────
+function addRefreshBtn() {
+  const hdr = document.querySelector('.header-meta');
+  if (!hdr || !API_BASE) return;
+  const btn = document.createElement('button');
+  btn.textContent = '↺ Sync Notion';
+  btn.style.cssText = 'margin-left:16px;background:rgba(0,229,160,.1);border:1px solid rgba(0,229,160,.3);color:#00e5a0;border-radius:5px;padding:3px 10px;font-family:var(--mono);font-size:10px;cursor:pointer;transition:all .2s;';
+  btn.onclick = async () => {
+    btn.textContent = '⟳ Syncing...';
+    await loadFromAPI(true);
+    renderAll();
+    btn.textContent = '↺ Sync Notion';
+    showToast('✓ Đã sync dữ liệu mới nhất từ Notion');
+  };
+  hdr.parentElement.appendChild(btn);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════════════════════
+const NOTION_TRADES = [
+  // EURUSD
+  {id:"EUR-1",  pair:"EURUSD", result:"Win",  session:"New York", tradeDate:"2026-03-02", time:"9:21",  feedback:"",                              entryContext:"H1: Sweep SSL · m5: SMR tạo BISI · m1: CISD retrace về BRK"},
+  {id:"EUR-2",  pair:"EURUSD", result:"Win",  session:"London",   tradeDate:"2026-03-03", time:"",      feedback:"",                              entryContext:"H1: SIBI · m5: BSL sweep + CISD · m1: Unicorn"},
+  {id:"EUR-3",  pair:"EURUSD", result:"Loss", session:"New York", tradeDate:"2026-02-27", time:"8:58",  feedback:"",                              entryContext:"H1: London take BSL + Asia high, Premarket Displace CISD tạo Unicorn"},
+  {id:"EUR-4",  pair:"EURUSD", result:"Loss", session:"New York", tradeDate:"2026-02-27", time:"10:18", feedback:"CSD thiếu Displacement",        entryContext:"H1: BSL sweep · m5: Venom model BPR · m1: CSD"},
+  {id:"EUR-5",  pair:"EURUSD", result:"Win",  session:"London",   tradeDate:"2026-03-05", time:"2:59",  feedback:"",                              entryContext:"H1: SIBI · m5: BSL sweep + SMT + SMR + CISD · m1: 0.5 DR level"},
+  {id:"EUR-6",  pair:"EURUSD", result:"Win",  session:"New York", tradeDate:"2026-03-05", time:"9:13",  feedback:"",                              entryContext:"H1: OB- · m15: MSS + OB- · m1: SMR"},
+  {id:"EUR-7",  pair:"EURUSD", result:"Loss", session:"New York", tradeDate:"2026-03-04", time:"8:26",  feedback:"",                              entryContext:""},
+  {id:"EUR-8",  pair:"EURUSD", result:"Loss", session:"New York", tradeDate:"2026-03-04", time:"8:26",  feedback:"",                              entryContext:"H1: BISI · m5: SMT với GU và CISD tạo Unicorn · m1: CISD"},
+  {id:"EUR-9",  pair:"EURUSD", result:"Win",  session:"New York", tradeDate:"2026-03-09", time:"9:06",  feedback:"",                              entryContext:"H1: BISI · m5: SSL sweep + CISD + OB · m1: m5 OB + CISD"},
+  {id:"EUR-10", pair:"EURUSD", result:"Win",  session:"New York", tradeDate:"2026-03-10", time:"9:00",  feedback:"",                              entryContext:"m15: SSL sweep + BISI + SMT · m5: SMT + CISD + BISI · m1: SSL sweep"},
+  {id:"EUR-11", pair:"EURUSD", result:"Loss", session:"London",   tradeDate:"2026-03-11", time:"3:04",  feedback:"",                              entryContext:"m5: H1 SIBI + Po3 + Unicorn · m1: SMR"},
+  {id:"EUR-12", pair:"EURUSD", result:"Win",  session:"New York", tradeDate:"2026-03-13", time:"10:35", feedback:"",                              entryContext:""},
+  {id:"EUR-13", pair:"EURUSD", result:"Loss", session:"New York", tradeDate:"2026-03-13", time:"10:14", feedback:"CISD cần phải rõ ràng hơn",     entryContext:""},
+  {id:"EUR-14", pair:"EURUSD", result:"BE",   session:"New York", tradeDate:"2026-03-12", time:"9:09",  feedback:"",                              entryContext:""},
+  // XAUUSD
+  {id:"XAU-1",  pair:"XAUUSD", result:"Loss", session:"New York", tradeDate:"2026-01-02", time:"8:48",  feedback:"",                              entryContext:""},
+  {id:"XAU-2",  pair:"XAUUSD", result:"Loss", session:"New York", tradeDate:"2026-01-02", time:"9:08",  feedback:"",                              entryContext:""},
+  {id:"XAU-3",  pair:"XAUUSD", result:"Loss", session:"New York", tradeDate:"2026-01-05", time:"",      feedback:"Cố chấp bias",                 entryContext:""},
+  {id:"XAU-4",  pair:"XAUUSD", result:"Loss", session:"New York", tradeDate:"2026-01-05", time:"8:35",  feedback:"Sai bias",                     entryContext:""},
+  {id:"XAU-5",  pair:"XAUUSD", result:"Loss", session:"New York", tradeDate:"2026-01-06", time:"",      feedback:"Thua vì flip Bias",            entryContext:""},
+  {id:"XAU-6",  pair:"XAUUSD", result:"Loss", session:"New York", tradeDate:"2026-01-06", time:"",      feedback:"Thua vì flip Bias",            entryContext:""},
+  {id:"XAU-7",  pair:"XAUUSD", result:"Loss", session:"London",   tradeDate:"2026-01-13", time:"",      feedback:"HTF POI nhưng k có BSL sweep trên m1", entryContext:""},
+  {id:"XAU-8",  pair:"XAUUSD", result:"Loss", session:"London",   tradeDate:"2026-03-05", time:"",      feedback:"Xác định sai HTF POI",         entryContext:""},
+  {id:"XAU-9",  pair:"XAUUSD", result:"Win",  session:"New York", tradeDate:"2026-03-17", time:"",      feedback:"HTF POI + m15 liquidity sweep",entryContext:""},
+  {id:"XAU-10", pair:"XAUUSD", result:"Loss", session:"London",   tradeDate:"2026-03-18", time:"",      feedback:"Có Bullish SMT trên m15",      entryContext:""},
+  {id:"XAU-11", pair:"XAUUSD", result:"Loss", session:"New York", tradeDate:"2026-04-16", time:"",      feedback:"Cố chấp bias",                 entryContext:""},
+  {id:"XAU-12", pair:"XAUUSD", result:"Loss", session:"New York", tradeDate:"2026-04-01", time:"",      feedback:"Market để lại REQH ở trên",    entryContext:""},
+];
+
+// ─── LocalStorage trades ────────────────────────────────────
+function loadLocalTrades() {
+  try { return JSON.parse(localStorage.getItem('tj_trades') || '[]'); } catch{ return []; }
+}
+function saveLocalTrades(arr) {
+  localStorage.setItem('tj_trades', JSON.stringify(arr));
+}
+
+function getAllTrades() {
+  const local = loadLocalTrades();
+  // If API loaded successfully, use those trades (they already include Notion data)
+  if (apiTrades !== null) {
+    const localIds = new Set(local.map(t => t.id));
+    return [...apiTrades, ...local]
+      .filter((t,i,arr) => arr.findIndex(x=>x.id===t.id) === i) // dedupe
+      .sort((a,b) => new Date(a.tradeDate)-new Date(b.tradeDate));
+  }
+  // Fallback to hardcoded data
+  return [...NOTION_TRADES, ...local].sort((a,b) => new Date(a.tradeDate)-new Date(b.tradeDate));
+}
+
+// ─── Filter state ───────────────────────────────────────────
+const F = { pair: 'All', session: 'All' };
+
+function setFilter(key, val, btn) {
+  F[key] = val;
+  // update button UI
+  const group = btn.parentElement.querySelectorAll('.filter-btn');
+  group.forEach(b => {
+    b.classList.remove('active-f');
+    if (b.classList.contains('eur') || b.classList.contains('xau')) {
+      // keep colour classes, just remove active
+    }
+  });
+  btn.classList.add('active-f');
+  renderAll();
+}
+
+function applyFilters(trades) {
+  return trades.filter(t =>
+    (F.pair === 'All' || t.pair === F.pair) &&
+    (F.session === 'All' || t.session === F.session)
+  );
+}
+
+// ─── Stats ──────────────────────────────────────────────────
+function computeStats(trades) {
+  const wins   = trades.filter(t => t.result === 'Win').length;
+  const losses = trades.filter(t => t.result === 'Loss').length;
+  const be     = trades.filter(t => t.result === 'BE').length;
+  const miss   = trades.filter(t => t.result === 'Miss').length;
+  const total  = trades.length;
+  const winRate = total > 0 ? (wins/total*100).toFixed(1) : '0.0';
+
+  let runR = 0;
+  const equityCurve = trades.map((t,i) => {
+    if (t.result === 'Win') runR += 2;
+    else if (t.result === 'Loss') runR -= 1;
+    return { idx: i+1, r: parseFloat(runR.toFixed(2)), pair: t.pair, result: t.result, date: t.tradeDate };
+  });
+
+  const totalR = runR.toFixed(2);
+  const avgR = total > 0 ? (runR/total).toFixed(2) : '0.00';
+
+  let maxWin=0, curW=0, maxLoss=0, curL=0;
+  trades.forEach(t => {
+    if (t.result==='Win') { curW++; maxWin=Math.max(maxWin,curW); curL=0; }
+    else if (t.result==='Loss') { curL++; maxLoss=Math.max(maxLoss,curL); curW=0; }
+    else { curW=0; curL=0; }
+  });
+
+  // Pair
+  const pairMap = {};
+  trades.forEach(t => {
+    if (!pairMap[t.pair]) pairMap[t.pair] = {wins:0,losses:0,be:0};
+    if (t.result==='Win') pairMap[t.pair].wins++;
+    else if (t.result==='Loss') pairMap[t.pair].losses++;
+    else if (t.result==='BE') pairMap[t.pair].be++;
+  });
+  const pairData = Object.entries(pairMap).map(([name,p]) => {
+    const tot = p.wins+p.losses+p.be;
+    return {name,...p,total:tot,winRate:tot>0?(p.wins/tot*100):0};
+  });
+
+  // Session
+  const sessMap = {};
+  trades.forEach(t => {
+    if (!sessMap[t.session]) sessMap[t.session]={wins:0,losses:0,total:0};
+    sessMap[t.session].total++;
+    if (t.result==='Win') sessMap[t.session].wins++;
+    else if (t.result==='Loss') sessMap[t.session].losses++;
+  });
+  const sessionData = Object.entries(sessMap).map(([name,s]) => ({
+    name, wins:s.wins, losses:s.losses, total:s.total,
+    winRate: s.total>0?parseFloat((s.wins/s.total*100).toFixed(1)):0
+  })).sort((a,b)=>b.total-a.total);
+
+  // Mistakes
+  const fbMap = {};
+  trades.forEach(t => {
+    if (!t.feedback) return;
+    fbMap[t.feedback] = (fbMap[t.feedback]||0)+1;
+  });
+  const topMistakes = Object.entries(fbMap).sort((a,b)=>b[1]-a[1]).slice(0,6);
+
+  return {total,wins,losses,be,miss,winRate,totalR,avgR,equityCurve,pairData,sessionData,topMistakes,maxWin,maxLoss};
+}
+
+// ═══════════════════════════════════════════════════════════
+//  CHART INSTANCES
+// ═══════════════════════════════════════════════════════════
+let eqChart=null, donutCh=null, sessCh=null;
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════════
+const PAIR_COLOR = {XAUUSD:'#fbbf24', EURUSD:'#4d9fff', GBPUSD:'#a78bfa'};
+
+function renderAll() {
+  const all = getAllTrades();
+  const filtered = applyFilters(all);
+  const st = computeStats(filtered);
+
+  // Header meta
+  document.getElementById('headerMeta').textContent =
+    `${all.length} trades · Cập nhật ${new Date().toLocaleDateString('vi-VN')}`;
+
+  renderKPIs(st);
+  renderEquity(st);
+  renderDonut(st);
+  renderSession(st);
+  renderPairs(st);
+  renderStreaks(st);
+  renderTradeTable(filtered);
+  renderMistakes(st, filtered);
+}
+
+function renderKPIs(st) {
+  const totalRNum = parseFloat(st.totalR);
+  const kpis = [
+    { label:'Total Trades', value: st.total, color:'#dde4f0', sub: `${st.wins}W · ${st.losses}L · ${st.be}BE` },
+    { label:'Win Rate', value: st.winRate+'%', color: parseFloat(st.winRate)>=50?'#00e5a0':'#ff3d6b', sub:'Win / total' },
+    { label:'Total P&L', value: (totalRNum>=0?'+':'')+st.totalR+'R', color: totalRNum>=0?'#00e5a0':'#ff3d6b', sub:'1:2 RR assumed' },
+    { label:'Avg / Trade', value: (parseFloat(st.avgR)>=0?'+':'')+st.avgR+'R', color: parseFloat(st.avgR)>=0?'#00e5a0':'#ff3d6b', sub:'Expected value' },
+    { label:'Best Streak', value: st.maxWin+'W', color:'#00e5a0', sub:'Consecutive wins' },
+    { label:'Worst Streak', value: st.maxLoss+'L', color:'#ff3d6b', sub:'Consecutive losses' },
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpis.map(k => `
+    <div class="kpi" style="border-left-color:${k.color}">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value" style="color:${k.color}">${k.value}</div>
+      ${k.sub?`<div class="kpi-sub">${k.sub}</div>`:''}
+    </div>`).join('');
+}
+
+function renderEquity(st) {
+  const ctx = document.getElementById('equityChart').getContext('2d');
+  const totalRNum = parseFloat(st.totalR);
+  const lineColor = totalRNum >= 0 ? '#00e5a0' : '#ff3d6b';
+
+  if (eqChart) eqChart.destroy();
+  eqChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: st.equityCurve.map(d=>d.idx),
+      datasets: [{
+        data: st.equityCurve.map(d=>d.r),
+        borderColor: lineColor,
+        backgroundColor: ctx => {
+          const g = ctx.chart.ctx.createLinearGradient(0,0,0,200);
+          g.addColorStop(0, lineColor+'40');
+          g.addColorStop(1, lineColor+'00');
+          return g;
+        },
+        borderWidth: 2,
+        fill: true,
+        pointRadius: 3,
+        pointBackgroundColor: st.equityCurve.map(d =>
+          d.result==='Win'?'#00e5a0':d.result==='Loss'?'#ff3d6b':'#f5a623'),
+        pointBorderColor: 'transparent',
+        tension: 0.3,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend:{display:false},
+        tooltip:{ callbacks:{ label: ctx=>`${ctx.raw>=0?'+':''}${ctx.raw}R` },
+          backgroundColor:'#0f1320', borderColor:'#1a2035', borderWidth:1,
+          titleColor:'#6b7fa8', bodyColor:'#00e5a0', titleFont:{family:'Space Mono',size:10},
+          bodyFont:{family:'Space Mono',size:12} }
+      },
+      scales: {
+        x:{ grid:{color:'#1a2035'}, ticks:{color:'#3d4d6a',font:{family:'Space Mono',size:9}} },
+        y:{ grid:{color:'#1a2035'}, ticks:{color:'#3d4d6a',font:{family:'Space Mono',size:9},callback:v=>`${v}R`} }
+      }
+    }
+  });
+}
+
+function renderDonut(st) {
+  const ctx = document.getElementById('donutChart').getContext('2d');
+  const data   = [st.wins, st.losses, st.be, st.miss].filter((_,i)=>[st.wins,st.losses,st.be,st.miss][i]>0);
+  const labels = ['Win','Loss','BE','Miss'].filter((_,i)=>[st.wins,st.losses,st.be,st.miss][i]>0);
+  const colors = ['#00e5a0','#ff3d6b','#f5a623','#5a6480'];
+
+  if (donutCh) donutCh.destroy();
+  donutCh = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data: [st.wins,st.losses,st.be,st.miss].filter(v=>v>0),
+        backgroundColor: colors.filter((_,i)=>[st.wins,st.losses,st.be,st.miss][i]>0),
+        borderWidth: 2, borderColor: '#0f1320',
+        hoverBorderColor: '#1a2035',
+      }]
+    },
+    options: {
+      responsive:true, cutout:'62%',
+      plugins:{ legend:{display:false},
+        tooltip:{ backgroundColor:'#0f1320', borderColor:'#1a2035', borderWidth:1,
+          titleColor:'#6b7fa8', bodyColor:'#dde4f0',
+          titleFont:{family:'Space Mono',size:10}, bodyFont:{family:'Space Mono',size:12} }
+      }
+    }
+  });
+
+  document.getElementById('donutLegend').innerHTML =
+    [['Win',st.wins,'#00e5a0'],['Loss',st.losses,'#ff3d6b'],['BE',st.be,'#f5a623'],['Miss',st.miss,'#5a6480']]
+    .filter(([,v])=>v>0)
+    .map(([l,v,c])=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11px;">
+        <div style="display:flex;align-items:center;gap:7px;">
+          <div style="width:8px;height:8px;border-radius:50%;background:${c}"></div>
+          <span style="color:var(--muted2)">${l}</span>
+        </div>
+        <span style="color:${c};font-weight:700">${v}</span>
+      </div>`).join('');
+}
+
+function renderSession(st) {
+  const ctx = document.getElementById('sessionChart').getContext('2d');
+  const cols = st.sessionData.map(s => s.winRate>=50?'#00e5a0':s.winRate>=33?'#f5a623':'#ff3d6b');
+
+  if (sessCh) sessCh.destroy();
+  sessCh = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: st.sessionData.map(s=>s.name),
+      datasets:[{
+        label:'Win Rate %', data: st.sessionData.map(s=>s.winRate),
+        backgroundColor: cols.map(c=>c+'80'),
+        borderColor: cols, borderWidth:2,
+        borderRadius:5,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:true,
+      plugins:{ legend:{display:false},
+        tooltip:{ callbacks:{ label: ctx=>`${ctx.raw}% win rate` },
+          backgroundColor:'#0f1320', borderColor:'#1a2035', borderWidth:1,
+          titleColor:'#6b7fa8', bodyColor:'#dde4f0',
+          titleFont:{family:'Space Mono',size:10}, bodyFont:{family:'Space Mono',size:11} }
+      },
+      scales:{
+        x:{ grid:{display:false}, ticks:{color:'#3d4d6a',font:{family:'Space Mono',size:9}} },
+        y:{ grid:{color:'#1a2035'}, ticks:{color:'#3d4d6a',font:{family:'Space Mono',size:9},callback:v=>v+'%'}, max:100 }
+      }
+    }
+  });
+
+  document.getElementById('sessionDetail').innerHTML = st.sessionData.map(s=>
+    `<span><span style="color:var(--text);font-weight:700">${s.name}</span>: ${s.wins}W/${s.losses}L</span>`
+  ).join('');
+}
+
+function renderPairs(st) {
+  const el = document.getElementById('pairBars');
+  if (!st.pairData.length) { el.innerHTML='<div style="color:var(--muted);font-size:13px;text-align:center;padding:40px">Không có data</div>'; return; }
+
+  el.innerHTML = st.pairData.map(p => {
+    const col = PAIR_COLOR[p.name] || '#00e5a0';
+    const wr = p.winRate.toFixed(0);
+    return `
+    <div class="pair-row">
+      <div class="pair-meta">
+        <span class="pair-name" style="color:${col}">${p.name}</span>
+        <div class="pair-stats">
+          <span style="color:#00e5a0">W:${p.wins}</span>
+          <span style="color:#ff3d6b">L:${p.losses}</span>
+          <span style="color:#f5a623">BE:${p.be}</span>
+          <span style="color:${parseFloat(wr)>=50?'#00e5a0':'#ff3d6b'};font-weight:700">${wr}%</span>
+        </div>
+      </div>
+      <div class="track">
+        <div class="fill" style="width:${wr}%;background:linear-gradient(90deg,${col}60,${col})"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderStreaks(st) {
+  const totalRNum = parseFloat(st.totalR);
+  document.getElementById('streakBox').innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
+      ${[
+        ['🔥 Best Win Streak',  st.maxWin+'W',  '#00e5a0'],
+        ['❄️ Worst Loss Streak', st.maxLoss+'L', '#ff3d6b'],
+        ['📊 Total Trades',     st.total,        '#dde4f0'],
+        ['💰 Net P&L',          (totalRNum>=0?'+':'')+st.totalR+'R', totalRNum>=0?'#00e5a0':'#ff3d6b'],
+      ].map(([l,v,c])=>`
+        <div class="streak-item">
+          <span class="streak-label">${l}</span>
+          <span class="streak-val" style="color:${c}">${v}</span>
+        </div>`).join('')}
+    </div>`;
+}
+
+function renderTradeTable(trades) {
+  document.getElementById('tradeLogTitle').textContent = `📋 Trade Log — ${trades.length} trades`;
+  const local = loadLocalTrades().map(t=>t.id);
+  const rows = [...trades].reverse().map((t,i) => {
+    const isLocal = local.includes(t.id);
+    const rc = t.result==='Win'?'win':t.result==='Loss'?'loss':t.result==='BE'?'be':'miss';
+    const pc = PAIR_COLOR[t.pair]||'#dde4f0';
+    return `<tr>
+      <td class="mono muted">${trades.length-i}</td>
+      <td class="mono muted">${t.tradeDate}</td>
+      <td><span style="color:${pc};font-family:var(--mono);font-size:11px;font-weight:700">${t.pair}</span></td>
+      <td class="muted" style="font-size:11px;white-space:nowrap">${t.session||'—'}</td>
+      <td class="mono muted">${t.time||'—'}</td>
+      <td><span class="tag tag-${rc}">${t.result}</span></td>
+      <td class="muted" style="font-size:11px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${t.entryContext}">${t.entryContext||'—'}</td>
+      <td style="font-size:11px;color:${t.feedback?'#ff3d6b':'var(--muted)'};">${t.feedback||'—'}</td>
+      <td>${isLocal?`<button class="btn-del" onclick="deleteTrade('${t.id}')" title="Xoá">✕</button>`:'<span style="color:var(--muted);font-size:10px;font-family:var(--mono)">notion</span>'}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('tradeTableBody').innerHTML = rows;
+}
+
+function renderMistakes(st, trades) {
+  // top mistakes
+  const mEl = document.getElementById('mistakesList');
+  if (!st.topMistakes.length) {
+    mEl.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:40px">Không có feedback</div>';
+  } else {
+    const max = st.topMistakes[0][1];
+    mEl.innerHTML = st.topMistakes.map(([fb,count]) => `
+      <div class="mistake-row">
+        <div class="mistake-header">
+          <span class="mistake-label">${fb}</span>
+          <span class="mistake-count">${count}×</span>
+        </div>
+        <div class="track" style="height:4px;margin-top:6px">
+          <div class="fill" style="width:${(count/max*100).toFixed(0)}%;background:linear-gradient(90deg,#ff3d6b60,#ff3d6b)"></div>
+        </div>
+      </div>`).join('');
+  }
+
+  // loss patterns
+  const lEl = document.getElementById('lossPatterns');
+  const losses = trades.filter(t=>t.result==='Loss');
+  const patterns = [
+    { label:'Cố chấp bias / Sai bias', count: trades.filter(t=>t.result==='Loss'&&(t.feedback?.includes('bias')||t.feedback?.includes('Bias'))).length, note:'Vào lệnh ngược HTF bias, không chịu thay đổi khi thị trường đảo chiều' },
+    { label:'Sai HTF POI', count: trades.filter(t=>t.result==='Loss'&&(t.feedback?.includes('POI')||t.feedback?.includes('HTF'))).length, note:'Phân tích higher timeframe không chính xác' },
+    { label:'Entry thiếu xác nhận', count: trades.filter(t=>t.result==='Loss'&&(t.feedback?.includes('thiếu')||t.feedback?.includes('CSD'))).length, note:'Vào sớm, thiếu displacement hoặc confirmation' },
+    { label:'Không có feedback (cần review)', count: losses.filter(t=>!t.feedback).length, note:'Chưa ghi nhận bài học — cần xem lại trade này' },
+  ];
+
+  lEl.innerHTML = patterns.map(p => `
+    <div class="mistake-row">
+      <div class="mistake-header">
+        <span class="mistake-label">${p.label}</span>
+        <span class="mistake-count">${p.count}</span>
+      </div>
+      <div class="mistake-note">${p.note}</div>
+    </div>`).join('');
+}
+
+// ─── Recent added ─────────────────────────────────────────
+function renderRecentAdded() {
+  const local = loadLocalTrades();
+  const el = document.getElementById('recentAdded');
+  if (!local.length) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:12px;font-family:var(--mono)">Chưa có trade nào được thêm trong app này.</div>';
+    return;
+  }
+  el.innerHTML = [...local].reverse().map(t => {
+    const rc = t.result==='Win'?'win':t.result==='Loss'?'loss':t.result==='BE'?'be':'miss';
+    const pc = PAIR_COLOR[t.pair]||'#dde4f0';
+    return `
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--muted2)">${t.tradeDate}</span>
+        <span style="font-family:var(--mono);font-weight:700;font-size:12px;color:${pc}">${t.pair}</span>
+        <span style="font-size:11px;color:var(--muted2)">${t.session}</span>
+        <span class="tag tag-${rc}">${t.result}</span>
+        <span style="font-size:11px;color:var(--muted2);flex:1">${t.feedback||t.entryContext||'—'}</span>
+        <button class="btn-del" onclick="deleteTrade('${t.id}')">✕</button>
+      </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ADD TRADE FORM
+// ═══════════════════════════════════════════════════════════
+let selectedResult = '';
+
+function selectResult(el) {
+  document.querySelectorAll('.result-opt').forEach(b => b.classList.remove('sel'));
+  el.classList.add('sel');
+  selectedResult = el.dataset.v;
+}
+
+function submitTrade() {
+  const date    = document.getElementById('f-date').value;
+  const pair    = document.getElementById('f-pair').value;
+  const session = document.getElementById('f-session').value;
+  const time    = document.getElementById('f-time').value;
+  const context = document.getElementById('f-context').value.trim();
+  const feedback= document.getElementById('f-feedback').value.trim();
+
+  const msg = document.getElementById('formMsg');
+  if (!date || !pair || !session || !selectedResult) {
+    msg.textContent = '⚠ Vui lòng điền đủ Date, Pair, Session và Result.';
+    msg.style.color = 'var(--loss)';
+    return;
+  }
+  msg.textContent = '';
+
+  const newTrade = {
+    id: 'local-' + Date.now(),
+    pair, session, result: selectedResult,
+    tradeDate: date, time,
+    entryContext: context, feedback,
+  };
+
+  // Try save to Notion via API first
+  let savedToNotion = false;
+  if (API_BASE) {
+    try {
+      msg.textContent = '⟳ Đang lưu lên Notion...';
+      msg.style.color = 'var(--muted2)';
+      const apiTrade = await postToAPI({ pair, session, result: selectedResult, tradeDate: date, entryContext: context, feedback });
+      if (apiTrade) {
+        savedToNotion = true;
+        // Refresh API cache
+        await loadFromAPI(true);
+      }
+    } catch(e) {
+      console.warn('API save failed, falling back to local:', e.message);
+    }
+  }
+
+  // Always save locally as backup
+  if (!savedToNotion) {
+    const local = loadLocalTrades();
+    local.push(newTrade);
+    saveLocalTrades(local);
+  }
+
+  showToast(savedToNotion ? `✓ Đã lưu lên Notion: ${pair} · ${selectedResult}` : `✓ Đã lưu local: ${pair} · ${selectedResult}`);
+  clearForm();
+  renderAll();
+  renderRecentAdded();
+}
+
+function clearForm() {
+  ['f-date','f-time','f-context','f-feedback'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('f-pair').value='';
+  document.getElementById('f-session').value='';
+  document.querySelectorAll('.result-opt').forEach(b=>b.classList.remove('sel'));
+  selectedResult='';
+  document.getElementById('formMsg').textContent='';
+}
+
+async function deleteTrade(id) {
+  if (id.startsWith('local-')) {
+    // Local-only trade
+    const local = loadLocalTrades().filter(t=>t.id!==id);
+    saveLocalTrades(local);
+    showToast('🗑 Đã xoá trade');
+  } else if (API_BASE) {
+    // Notion trade — delete via API
+    try {
+      await deleteFromAPI(id);
+      await loadFromAPI(true);
+      showToast('🗑 Đã xoá trade khỏi Notion');
+    } catch(e) {
+      showToast('⚠ Không thể xoá: ' + e.message);
+      return;
+    }
+  }
+  renderAll();
+  renderRecentAdded();
+}
+
+// ─── Toast ────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2800);
+}
+
+// ─── Tab switching ────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el=>el.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  event.currentTarget.classList.add('active');
+
+  if (name==='add') renderRecentAdded();
+}
+
+// ─── Set default date to today ────────────────────────────
+document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+
+// ─── Init ─────────────────────────────────────────────────
+(async () => {
+  addRefreshBtn();
+  await loadFromAPI();
+  renderAll();
+})();
+</script>
+</body>
+</html>
